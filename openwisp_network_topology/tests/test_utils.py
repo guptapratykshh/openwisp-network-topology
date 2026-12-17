@@ -3,14 +3,19 @@ import sys
 from contextlib import contextmanager
 from datetime import timedelta
 from io import StringIO
+from types import SimpleNamespace
 
 import responses
 import swapper
 from django.core.management import call_command
-from django.test import TestCase
+from django.http import HttpResponse
+from django.test import SimpleTestCase, TestCase
+from django.urls import resolve, reverse
 from django.utils.timezone import now
 
 from .. import settings as app_settings
+from ..api import views
+from ..utils import get_api_urls
 from .utils import CreateGraphObjectsMixin, CreateOrgMixin, LoadMixin
 
 Organization = swapper.load_model("openwisp_users", "Organization")
@@ -18,6 +23,25 @@ Link = swapper.load_model("topology", "Link")
 Node = swapper.load_model("topology", "Node")
 Snapshot = swapper.load_model("topology", "Snapshot")
 Topology = swapper.load_model("topology", "Topology")
+
+
+class TestApiUrls(SimpleTestCase):
+    def test_partial_view_overrides(self):
+        def node_list(request):
+            return HttpResponse("Custom node list")
+
+        urls = tuple(get_api_urls(SimpleNamespace(node_list=node_list)))
+        default_urls = get_api_urls(views)
+        self.assertEqual(
+            [(url.name, str(url.pattern)) for url in urls],
+            [(url.name, str(url.pattern)) for url in default_urls],
+        )
+        custom_url = reverse("node_list", urlconf=urls)
+        self.assertIs(resolve(custom_url, urlconf=urls).func, node_list)
+        for url in urls:
+            if url.name != "node_list":
+                with self.subTest(name=url.name):
+                    self.assertIs(url.callback, getattr(views, url.name))
 
 
 @contextmanager

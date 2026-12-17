@@ -343,6 +343,11 @@ must match) inside your app, which contains the following:
 
     urlpatterns = get_api_urls(views)
 
+If you use a custom views module, define only the callbacks you want to
+override. For example, if your module defines only ``node_list``,
+``get_api_urls`` uses it for the node list route and uses the default
+views for the remaining routes.
+
 13. Extending Management Commands
 ---------------------------------
 
